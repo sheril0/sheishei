@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AUREN SYSTEM — Control de Acceso</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Rajdhani:wght@300;400;500;600;700&family=Courier+Prime:wght@400;700&display=swap');
+
+:root {
+  --wine:       #7b1230;
+  --wine-deep:  #4e0a1e;
+  --wine-dark:  #2b0510;
+  --wine-glow:  #c0143c;
+  --wine-light: #a51535;
+  --gold:       #c9a84c;
+  --gold-light: #e8c96d;
+  --black:      #060408;
+  --black-rich: #0d080b;
+  --black-card: #110a0e;
+  --black-panel:#160c10;
+  --red-alert:  #ff1744;
+  --green-ok:   #2ecc71;
+  --text-main:  #e8dde2;
+  --text-dim:   #6b4a55;
+  --text-muted: #3d2030;
+  --border:     rgba(123,18,48,0.35);
+  --border-gold:rgba(201,168,76,0.25);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--black);
+  color: var(--text-main);
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 15px;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── TEXTURE OVERLAY ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    radial-gradient(ellipse 80% 60% at 50% -10%, rgba(123,18,48,0.18) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 40% at 100% 100%, rgba(78,10,30,0.12) 0%, transparent 60%);
+  pointer-events: none; z-index: 0;
+}
+
+/* Fine grain */
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 0; opacity: 0.4;
+}
+
+/* ══ HEADER ══════════════════════════════════ */
+header {
+  position: relative; z-index: 10;
+  background: linear-gradient(180deg, #0e0608 0%, var(--black-rich) 100%);
+  border-bottom: 1px solid var(--border);
+  padding: 0 32px;
+  display: flex; align-items: stretch;
+}
+
+.header-brand {
+  display: flex; align-items: center; gap: 18px;
+  padding: 20px 0;
+  flex: 1;
+}
+
+.brand-icon {
+  width: 52px; height: 52px;
+  background: linear-gradient(135deg, var(--wine-deep) 0%, var(--wine) 100%);
+  border: 1px solid var(--wine-glow);
+  border-radius: 4px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px;
+  box-shadow: 0 0 18px rgba(192,20,60,0.25), inset 0 1px 0 rgba(255,255,255,0.07);
+  flex-shrink: 0;
+}
+
+.brand-text {}
+
+.brand-name {
+  font-family: 'Cinzel', serif;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 6px;
+  color: #fff;
+  line-height: 1;
+  text-shadow: 0 0 20px rgba(192,20,60,0.4);
+}
+
+.brand-sub {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 10px;
+  letter-spacing: 5px;
+  color: var(--gold);
+  text-transform: uppercase;
+  margin-top: 4px;
+  font-weight: 500;
+}
+
+.header-divider {
+  width: 1px;
+  background: var(--border);
+  margin: 14px 28px;
+}
+
+.header-meta {
+  display: flex; align-items: center; gap: 28px;
+  padding: 20px 0;
+}
+
+.header-time {
+  font-family: 'Courier Prime', monospace;
+  font-size: 13px;
+  color: var(--text-dim);
+  letter-spacing: 2px;
+}
+
+.status-badge {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 14px;
+  border: 1px solid rgba(46,204,113,0.3);
+  border-radius: 2px;
+  background: rgba(46,204,113,0.06);
+}
+
+.status-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--green-ok);
+  box-shadow: 0 0 6px var(--green-ok);
+  animation: breathe 2s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  0%,100% { opacity:1; transform:scale(1); }
+  50% { opacity:0.5; transform:scale(0.7); }
+}
+
+.status-text {
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: var(--green-ok);
+  font-weight: 600;
+}
+
+/* ══ STATS BAR ═══════════════════════════════ */
+.stats-bar {
+  position: relative; z-index: 10;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-bottom: 1px solid var(--border);
+  background: var(--black-rich);
+}
+
+.stat-item {
+  padding: 16px 24px;
+  border-right: 1px solid var(--border);
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-item:last-child { border-right: none; }
+
+.stat-item::after {
+  content: '';
+  position: absolute; bottom: 0; left: 0; right: 0;
+  height: 2px;
+}
+
+.stat-item.s-total::after   { background: linear-gradient(90deg, var(--wine), transparent); }
+.stat-item.s-active::after  { background: linear-gradient(90deg, var(--green-ok), transparent); }
+.stat-item.s-used::after    { background: linear-gradient(90deg, var(--red-alert), transparent); }
+.stat-item.s-pct::after     { background: linear-gradient(90deg, var(--gold), transparent); }
+
+.stat-num {
+  font-family: 'Cinzel', serif;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.s-total  .stat-num { color: #fff; }
+.s-active .stat-num { color: var(--green-ok); }
+.s-used   .stat-num { color: var(--red-alert); }
+.s-pct    .stat-num { color: var(--gold); }
+
+.stat-label {
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+/* ══ LAYOUT ══════════════════════════════════ */
+.app-layout {
+  position: relative; z-index: 10;
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  min-height: calc(100vh - 93px - 57px);
+}
+
+/* ══ LEFT SIDEBAR ════════════════════════════ */
+.sidebar {
+  border-right: 1px solid var(--border);
+  background: var(--black-panel);
+  display: flex; flex-direction: column;
+}
+
+.sidebar-section {
+  border-bottom: 1px solid var(--border);
+  padding: 22px;
+}
+
+.section-label {
+  font-family: 'Cinzel', serif;
+  font-size: 9px;
+  letter-spacing: 5px;
+  color: var(--wine-glow);
+  text-transform: uppercase;
+  margin-bottom: 16px;
+  display: flex; align-items: center; gap: 10px;
+}
+
+.section-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--border), transparent);
+}
+
+/* ── Scanner Input ── */
+.scanner-box {
+  position: relative;
+  margin-bottom: 12px;
+}
+
+.scanner-input {
+  width: 100%;
+  background: var(--black);
+  border: 1px solid var(--border);
+  border-top-color: rgba(123,18,48,0.6);
+  border-radius: 3px;
+  color: #fff;
+  font-family: 'Courier Prime', monospace;
+  font-size: 15px;
+  letter-spacing: 3px;
+  padding: 13px 48px 13px 16px;
+  outline: none;
+  transition: border-color 0.25s, box-shadow 0.25s;
+}
+
+.scanner-input::placeholder {
+  color: var(--text-muted);
+  letter-spacing: 2px;
+  font-size: 12px;
+}
+
+.scanner-input:focus {
+  border-color: var(--wine-glow);
+  box-shadow: 0 0 0 1px rgba(192,20,60,0.15), 0 0 20px rgba(192,20,60,0.08);
+}
+
+.scan-icon {
+  position: absolute; right: 14px; top: 50%;
+  transform: translateY(-50%);
+  font-size: 20px; opacity: 0.35;
+  pointer-events: none;
+}
+
+/* ── Buttons ── */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: 8px;
+  border: none; border-radius: 3px;
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.2s;
+  padding: 11px 18px;
+  width: 100%;
+}
+
+.btn + .btn { margin-top: 8px; }
+
+.btn-scan {
+  background: linear-gradient(135deg, var(--wine-deep) 0%, var(--wine) 60%, var(--wine-light) 100%);
+  color: #fff;
+  box-shadow: 0 2px 12px rgba(123,18,48,0.4), inset 0 1px 0 rgba(255,255,255,0.08);
+  border: 1px solid var(--wine-glow);
+}
+
+.btn-scan:hover {
+  background: linear-gradient(135deg, var(--wine) 0%, var(--wine-glow) 100%);
+  box-shadow: 0 4px 20px rgba(192,20,60,0.45);
+  transform: translateY(-1px);
+}
+
+.btn-scan:active { transform: translateY(0); }
+
+.btn-clear {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+}
+
+.btn-clear:hover { border-color: rgba(123,18,48,0.6); color: var(--text-main); }
+
+.btn-outline-gold {
+  background: transparent;
+  border: 1px solid var(--border-gold);
+  color: var(--gold);
+  font-size: 10px;
+}
+
+.btn-outline-gold:hover { background: rgba(201,168,76,0.07); border-color: var(--gold-light); }
+
+.btn-ghost {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 10px;
+}
+
+.btn-ghost:hover { border-color: var(--border-gold); color: var(--text-main); }
+
+/* ── Result ── */
+.result-box {
+  margin-top: 14px;
+  border-radius: 3px;
+  padding: 14px 16px;
+  border-left: 3px solid;
+  display: none;
+  animation: slideIn 0.2s ease;
+}
+
+@keyframes slideIn {
+  from { opacity:0; transform:translateY(4px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+
+.result-box.ok   { border-color: var(--green-ok); background: rgba(46,204,113,0.05); }
+.result-box.fail { border-color: var(--red-alert); background: rgba(255,23,68,0.06); }
+.result-box.warn { border-color: var(--gold); background: rgba(201,168,76,0.05); }
+
+.result-status {
+  font-family: 'Cinzel', serif;
+  font-size: 10px;
+  letter-spacing: 3px;
+  margin-bottom: 8px;
+  display: flex; align-items: center; gap: 8px;
+}
+
+.result-box.ok   .result-status { color: var(--green-ok); }
+.result-box.fail .result-status { color: var(--red-alert); }
+.result-box.warn .result-status { color: var(--gold); }
+
+.result-status::before {
+  content: '';
+  display: inline-block;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+}
+
+.result-box.ok   .result-status::before { background: var(--green-ok); box-shadow: 0 0 6px var(--green-ok); }
+.result-box.fail .result-status::before { background: var(--red-alert); box-shadow: 0 0 6px var(--red-alert); }
+.result-box.warn .result-status::before { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+
+.result-detail {
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.9;
+  letter-spacing: 0.5px;
+}
+
+.result-detail strong { color: var(--text-main); font-weight: 600; }
+
+/* Ticket thumbnail preview */
+.ticket-thumb {
+  display: none;
+  margin-top: 14px;
+  background: #fff;
+  border-radius: 4px;
+  padding: 14px 12px 10px;
+  text-align: center;
+  animation: slideIn 0.3s ease;
+}
+
+.thumb-brand {
+  font-family: 'Cinzel', serif;
+  font-size: 9px;
+  letter-spacing: 5px;
+  color: var(--wine-deep);
+  margin-bottom: 2px;
+}
+
+.thumb-sub {
+  font-size: 7px;
+  color: #888;
+  letter-spacing: 3px;
+  margin-bottom: 8px;
+}
+
+.thumb-code {
+  font-family: 'Courier Prime', monospace;
+  font-size: 11px;
+  color: #111;
+  letter-spacing: 3px;
+  margin-top: 6px;
+}
+
+/* ── Progress ── */
+.progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+  letter-spacing: 1px;
+}
+
+.progress-track {
+  height: 4px;
+  background: var(--black);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--wine-deep), var(--wine-glow));
+  border-radius: 2px;
+  transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
+}
+
+.sidebar-footer {
+  padding: 18px 22px;
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 8px;
+}
+
+/* ══ MAIN AREA ═══════════════════════════════ */
+.main-area {
+  display: flex; flex-direction: column;
+  background: var(--black-rich);
+}
+
+.toolbar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--border);
+  background: var(--black-panel);
+  flex-wrap: wrap;
+}
+
+.filter-pill {
+  padding: 6px 16px;
+  border-radius: 2px;
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 600;
+  font-size: 10px;
+  letter-spacing: 3px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  transition: all 0.2s;
+  text-transform: uppercase;
+}
+
+.filter-pill.on {
+  background: rgba(123,18,48,0.15);
+  border-color: var(--wine);
+  color: #fff;
+}
+
+.filter-pill:hover:not(.on) {
+  border-color: var(--border);
+  color: var(--text-main);
+}
+
+.search-field {
+  margin-left: auto;
+  background: var(--black);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  color: var(--text-main);
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: 2px;
+  padding: 7px 14px;
+  outline: none;
+  width: 180px;
+  transition: border-color 0.2s;
+}
+
+.search-field:focus { border-color: var(--wine); }
+.search-field::placeholder { color: var(--text-muted); }
+
+/* ══ GRID ════════════════════════════════════ */
+.ticket-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+  padding: 18px;
+  overflow-y: auto;
+  flex: 1;
+  max-height: calc(100vh - 57px - 93px - 49px);
+  align-content: start;
+}
+
+.ticket-grid::-webkit-scrollbar { width: 4px; }
+.ticket-grid::-webkit-scrollbar-track { background: transparent; }
+.ticket-grid::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+/* ── Ticket Card ── */
+.t-card {
+  background: var(--black-card);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 10px 8px 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.t-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--wine-deep), var(--wine));
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.t-card:hover {
+  border-color: var(--wine);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0,0,0,0.5), 0 0 0 1px rgba(123,18,48,0.2);
+}
+
+.t-card:hover::before { opacity: 1; }
+
+.t-card.used {
+  background: #0a0608;
+  border-color: rgba(255,23,68,0.15);
+  cursor: default;
+}
+
+.t-card.used:hover {
+  transform: none;
+  box-shadow: none;
+  border-color: rgba(255,23,68,0.25);
+}
+
+.t-card.used::before {
+  background: linear-gradient(90deg, rgba(255,23,68,0.4), transparent);
+  opacity: 1;
+}
+
+.t-card.flash {
+  animation: flash-card 0.8s ease 3;
+}
+
+@keyframes flash-card {
+  0%,100% { border-color: var(--wine); box-shadow: 0 0 0 rgba(192,20,60,0); }
+  50% { border-color: var(--wine-glow); box-shadow: 0 0 20px rgba(192,20,60,0.5); }
+}
+
+.t-num {
+  font-family: 'Cinzel', serif;
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--text-dim);
+  margin-bottom: 7px;
+}
+
+.t-card.used .t-num { color: rgba(255,23,68,0.4); }
+
+.t-bc { width: 100%; display: block; }
+
+.t-code {
+  font-family: 'Courier Prime', monospace;
+  font-size: 7px;
+  color: var(--text-muted);
+  margin-top: 5px;
+  letter-spacing: 1px;
+}
+
+.t-badge {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-radius: 1px;
+  font-size: 7px;
+  letter-spacing: 2px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.badge-ok  { background: rgba(46,204,113,0.1); color: var(--green-ok); border: 1px solid rgba(46,204,113,0.2); }
+.badge-no  { background: rgba(255,23,68,0.08); color: rgba(255,23,68,0.7); border: 1px solid rgba(255,23,68,0.15); }
+
+/* Used overlay stamp */
+.t-stamp {
+  display: none;
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10,4,6,0.6);
+  font-family: 'Cinzel', serif;
+  font-size: 9px;
+  letter-spacing: 4px;
+  color: rgba(255,23,68,0.7);
+  border: 2px solid rgba(255,23,68,0.2);
+  border-radius: 3px;
+  transform: rotate(-12deg) scale(0.85);
+  pointer-events: none;
+}
+
+.t-card.used .t-stamp { display: flex; }
+
+/* ══ MODAL ═══════════════════════════════════ */
+.overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.88);
+  z-index: 1000;
+  display: none; align-items: center; justify-content: center;
+  padding: 20px;
+  backdrop-filter: blur(6px);
+}
+
+.overlay.open { display: flex; }
+
+.modal {
+  background: var(--black-panel);
+  border: 1px solid var(--wine);
+  border-radius: 6px;
+  padding: 32px 28px 24px;
+  max-width: 380px; width: 100%;
+  box-shadow: 0 0 60px rgba(123,18,48,0.25), 0 30px 60px rgba(0,0,0,0.7);
+  position: relative;
+  animation: modalIn 0.25s cubic-bezier(0.34,1.56,0.64,1);
+}
+
+@keyframes modalIn {
+  from { opacity:0; transform:scale(0.92) translateY(12px); }
+  to   { opacity:1; transform:scale(1) translateY(0); }
+}
+
+.modal::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--wine-deep), var(--wine-glow), var(--wine-deep));
+  border-radius: 6px 6px 0 0;
+}
+
+.modal-close {
+  position: absolute; top: 14px; right: 16px;
+  background: none; border: none;
+  color: var(--text-muted); font-size: 18px;
+  cursor: pointer; line-height: 1;
+  transition: color 0.2s;
+}
+.modal-close:hover { color: var(--wine-glow); }
+
+.modal-title {
+  font-family: 'Cinzel', serif;
+  font-size: 11px;
+  letter-spacing: 6px;
+  color: var(--gold);
+  margin-bottom: 22px;
+  text-align: center;
+}
+
+/* Printed ticket inside modal */
+.print-ticket {
+  background: #fff;
+  border-radius: 5px;
+  padding: 18px 16px 14px;
+  text-align: center;
+  margin-bottom: 18px;
+  position: relative;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+}
+
+.print-ticket.used-ticket::after {
+  content: 'USADO';
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Cinzel', serif;
+  font-size: 28px;
+  letter-spacing: 6px;
+  color: rgba(180,0,0,0.25);
+  border: 4px solid rgba(180,0,0,0.18);
+  border-radius: 5px;
+  transform: rotate(-18deg);
+  pointer-events: none;
+}
+
+.pt-brand {
+  font-family: 'Cinzel', serif;
+  font-size: 11px;
+  letter-spacing: 5px;
+  color: var(--wine-deep);
+  line-height: 1;
+}
+
+.pt-sub {
+  font-size: 7px;
+  color: #999;
+  letter-spacing: 4px;
+  margin: 3px 0 12px;
+}
+
+#modal-bc { width: 100%; }
+
+.pt-code {
+  font-family: 'Courier Prime', monospace;
+  font-size: 12px;
+  color: #111;
+  letter-spacing: 4px;
+  margin-top: 6px;
+}
+
+.pt-num {
+  font-size: 8px;
+  color: #aaa;
+  letter-spacing: 2px;
+  margin-top: 3px;
+}
+
+/* Modal info */
+.modal-info {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+  margin-bottom: 18px;
+  font-size: 11px;
+}
+
+.info-row { color: var(--text-dim); letter-spacing: 0.5px; }
+.info-row strong { color: var(--text-main); display: block; font-size: 13px; font-weight: 600; }
+
+.modal-warning {
+  background: rgba(255,23,68,0.06);
+  border: 1px solid rgba(255,23,68,0.2);
+  border-radius: 3px;
+  padding: 10px 14px;
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: rgba(255,23,68,0.7);
+  text-align: center;
+  margin-bottom: 16px;
+  font-weight: 600;
+}
+
+.modal-actions { display: flex; gap: 8px; }
+.modal-actions .btn { flex:1; margin: 0; }
+
+.btn-wine {
+  background: linear-gradient(135deg, var(--wine-deep), var(--wine));
+  color: #fff;
+  border: 1px solid var(--wine-glow);
+  box-shadow: 0 2px 10px rgba(123,18,48,0.3);
+}
+.btn-wine:hover { background: linear-gradient(135deg, var(--wine), var(--wine-glow)); }
+
+/* ══ TOAST ═══════════════════════════════════ */
+.toast {
+  position: fixed; bottom: 24px; right: 24px;
+  border-radius: 4px;
+  padding: 12px 20px;
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 2px;
+  z-index: 9000;
+  transform: translateX(120%);
+  transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+  max-width: 320px;
+}
+
+.toast.show { transform: translateX(0); }
+.toast.t-ok   { background: var(--black-panel); border: 1px solid rgba(46,204,113,0.5); color: var(--green-ok); box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+.toast.t-err  { background: var(--black-panel); border: 1px solid rgba(255,23,68,0.5); color: var(--red-alert); box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+.toast.t-warn { background: var(--black-panel); border: 1px solid rgba(201,168,76,0.5); color: var(--gold); box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+
+/* ══ PRINT ═══════════════════════════════════ */
+@media print {
+  body { background: #fff; }
+  body::before, body::after { display: none; }
+  header, .stats-bar, .sidebar, .toolbar { display: none; }
+  .app-layout { display: block; }
+  .main-area { background: #fff; }
+  .ticket-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    max-height: none;
+    gap: 6px; padding: 10px;
+  }
+  .t-card {
+    border: 1px solid #ddd !important;
+    background: #fff !important;
+    cursor: default;
+    break-inside: avoid;
+  }
+  .t-num { color: #444 !important; }
+  .t-badge, .t-stamp { display: none !important; }
+  .t-card::before { display: none; }
+  .overlay { display: none !important; }
+}
+
+/* ══ RESPONSIVE ══════════════════════════════ */
+@media (max-width: 860px) {
+  .app-layout { grid-template-columns: 1fr; }
+  .sidebar { border-right: none; border-bottom: 1px solid var(--border); }
+  .ticket-grid { max-height: 400px; }
+  .stats-bar { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 500px) {
+  .stats-bar { grid-template-columns: 1fr 1fr; }
+  .stat-num { font-size: 1.4rem; }
+  header { padding: 0 16px; }
+  .brand-name { font-size: 16px; letter-spacing: 3px; }
+  .header-meta { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- ══ HEADER ══════════════════════════════════ -->
+<header>
+  <div class="header-brand">
+    <div class="brand-icon">🎯</div>
+    <div class="brand-text">
+      <div class="brand-name">AUREN SYSTEM</div>
+      <div class="brand-sub">Control de Acceso · Sala de Videojuegos</div>
+    </div>
+  </div>
+  <div class="header-divider"></div>
+  <div class="header-meta">
+    <div class="header-time" id="clock">--:--:--</div>
+    <div class="status-badge">
+      <div class="status-dot"></div>
+      <span class="status-text">SISTEMA ACTIVO</span>
+    </div>
+  </div>
+</header>
+
+<!-- ══ STATS ══════════════════════════════════ -->
+<div class="stats-bar">
+  <div class="stat-item s-total">
+    <div class="stat-num" id="s-total">200</div>
+    <div class="stat-label">Total Tickets</div>
+  </div>
+  <div class="stat-item s-active">
+    <div class="stat-num" id="s-active">200</div>
+    <div class="stat-label">Disponibles</div>
+  </div>
+  <div class="stat-item s-used">
+    <div class="stat-num" id="s-used">0</div>
+    <div class="stat-label">Consumidos</div>
+  </div>
+  <div class="stat-item s-pct">
+    <div class="stat-num" id="s-pct">100%</div>
+    <div class="stat-label">Disponibilidad</div>
+  </div>
+</div>
+
+<!-- ══ APP LAYOUT ══════════════════════════════ -->
+<div class="app-layout">
+
+  <!-- ── SIDEBAR ─────────────────────────────── -->
+  <aside class="sidebar">
+
+    <!-- Scanner -->
+    <div class="sidebar-section">
+      <div class="section-label">Lector de Código de Barras</div>
+
+      <div class="scanner-box">
+        <input
+          type="text"
+          class="scanner-input"
+          id="scan-input"
+          placeholder="Escanear ticket..."
+          autocomplete="off"
+          spellcheck="false"
+          autofocus
+        />
+        <span class="scan-icon">▮▮▮</span>
+      </div>
+
+      <button class="btn btn-scan" onclick="validateTicket()">
+        ⬡ &nbsp; VALIDAR ACCESO
+      </button>
+      <button class="btn btn-clear" onclick="clearScan()">
+        ✕ &nbsp; Limpiar
+      </button>
+
+      <!-- Result feedback -->
+      <div class="result-box" id="result-box">
+        <div class="result-status" id="result-status"></div>
+        <div class="result-detail" id="result-detail"></div>
+      </div>
+
+      <!-- Barcode thumb -->
+      <div class="ticket-thumb" id="ticket-thumb">
+        <div class="thumb-brand">AUREN SYSTEM</div>
+        <div class="thumb-sub">TICKET DE ACCESO</div>
+        <svg id="thumb-bc"></svg>
+        <div class="thumb-code" id="thumb-code"></div>
+      </div>
+    </div>
+
+    <!-- Progress -->
+    <div class="sidebar-section">
+      <div class="section-label">Progreso de Consumo</div>
+      <div class="progress-label">
+        <span>Tickets usados</span>
+        <span id="prog-text">0 / 200</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="prog-fill" style="width:0%"></div>
+      </div>
+      <div style="font-size:10px;color:var(--text-muted);letter-spacing:1px;line-height:1.7;">
+        ⚠ Una vez escaneado, el ticket queda<br>
+        &nbsp;&nbsp;&nbsp;permanentemente inhabilitado.
+      </div>
+    </div>
+
+    <!-- Footer actions -->
+    <div class="sidebar-footer">
+      <button class="btn btn-outline-gold" onclick="window.print()">
+        🖨 &nbsp;Imprimir todos los tickets
+      </button>
+      <button class="btn btn-ghost" onclick="exportCSV()">
+        📄 &nbsp;Exportar reporte CSV
+      </button>
+      <button class="btn btn-ghost" style="border-color:rgba(255,23,68,0.2);color:rgba(255,23,68,0.5);" onclick="requestReset()">
+        ↺ &nbsp;Resetear sistema
+      </button>
+    </div>
+  </aside>
+
+  <!-- ── MAIN AREA ─────────────────────────────── -->
+  <main class="main-area">
+    <div class="toolbar">
+      <button class="filter-pill on" onclick="setFilter('all',this)">Todos</button>
+      <button class="filter-pill" onclick="setFilter('active',this)">Disponibles</button>
+      <button class="filter-pill" onclick="setFilter('used',this)">Consumidos</button>
+      <input class="search-field" id="search-box" placeholder="Buscar #, código..." oninput="render()">
+    </div>
+
+    <div class="ticket-grid" id="ticket-grid"></div>
+  </main>
+</div>
+
+<!-- ══ MODAL ══════════════════════════════════ -->
+<div class="overlay" id="overlay" onclick="overlayClick(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-title">DETALLE DE ACCESO</div>
+
+    <div class="print-ticket" id="modal-ticket-box">
+      <div class="pt-brand">AUREN SYSTEM</div>
+      <div class="pt-sub">TICKET DE ACCESO — SALA DE VIDEOJUEGOS</div>
+      <svg id="modal-bc"></svg>
+      <div class="pt-code" id="modal-code"></div>
+      <div class="pt-num" id="modal-num"></div>
+    </div>
+
+    <div class="modal-info" id="modal-info"></div>
+
+    <div class="modal-warning" id="modal-warn" style="display:none">
+      ⚠ TICKET PERMANENTEMENTE INHABILITADO
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-wine" onclick="printOne()">🖨 Imprimir</button>
+      <button class="btn btn-ghost" onclick="closeModal()">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ TOAST ═══════════════════════════════════ -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── STATE ────────────────────────────────────────
+const TOTAL = 200;
+let tickets = [];
+let filter = 'all';
+let modalId = null;
+
+// ── CLOCK ────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('es-DO', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── INIT ─────────────────────────────────────────
+function code(n) {
+  const b = String(n).padStart(4,'0');
+  const c = ((n * 13 + 7) % 9) + 1;
+  return `AS${b}${c}`;
+}
+
+function init() {
+  const raw = localStorage.getItem('aurenTickets_v2');
+  if (raw) {
+    tickets = JSON.parse(raw);
+  } else {
+    tickets = Array.from({ length: TOTAL }, (_, i) => ({
+      id:        i + 1,
+      code:      code(i + 1),
+      used:      false,
+      usedAt:    null
+    }));
+    persist();
+  }
+}
+
+function persist() {
+  localStorage.setItem('aurenTickets_v2', JSON.stringify(tickets));
+}
+
+// ── RENDER ───────────────────────────────────────
+function render() {
+  const grid  = document.getElementById('ticket-grid');
+  const q     = document.getElementById('search-box').value.toLowerCase();
+  const items = tickets.filter(t => {
+    const fOk = filter === 'all' || (filter === 'active' && !t.used) || (filter === 'used' && t.used);
+    const qOk = !q || t.code.toLowerCase().includes(q) || String(t.id).includes(q);
+    return fOk && qOk;
+  });
+
+  grid.innerHTML = '';
+  items.forEach(t => {
+    const div = document.createElement('div');
+    div.className = 't-card' + (t.used ? ' used' : '');
+    div.id = `tc-${t.id}`;
+    if (!t.used) div.onclick = () => openModal(t.id);
+
+    const svgId = `sbc-${t.id}`;
+    div.innerHTML = `
+      <div class="t-num">N° ${String(t.id).padStart(3,'0')}</div>
+      <svg id="${svgId}" class="t-bc"></svg>
+      <div class="t-code">${t.code}</div>
+      <div class="t-badge ${t.used ? 'badge-no' : 'badge-ok'}">${t.used ? 'CONSUMIDO' : 'DISPONIBLE'}</div>
+      <div class="t-stamp">USADO</div>
+    `;
+    grid.appendChild(div);
+
+    try {
+      JsBarcode(`#${svgId}`, t.code, {
+        format:       'CODE128',
+        width:        1.1,
+        height:       28,
+        displayValue: false,
+        background:   'transparent',
+        lineColor:    t.used ? '#3a0f18' : '#7b1230',
+        margin:       0
+      });
+    } catch(_) {}
+  });
+
+  updateStats();
+}
+
+function updateStats() {
+  const used   = tickets.filter(t => t.used).length;
+  const active = TOTAL - used;
+  const pct    = Math.round((active / TOTAL) * 100);
+
+  document.getElementById('s-total').textContent  = TOTAL;
+  document.getElementById('s-active').textContent = active;
+  document.getElementById('s-used').textContent   = used;
+  document.getElementById('s-pct').textContent    = pct + '%';
+  document.getElementById('prog-text').textContent = `${used} / ${TOTAL}`;
+  document.getElementById('prog-fill').style.width = ((used / TOTAL) * 100) + '%';
+}
+
+// ── SCANNER ──────────────────────────────────────
+document.getElementById('scan-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') validateTicket();
+});
+
+function validateTicket() {
+  const val = document.getElementById('scan-input').value.trim().toUpperCase();
+  if (!val) return;
+
+  const rb     = document.getElementById('result-box');
+  const rs     = document.getElementById('result-status');
+  const rd     = document.getElementById('result-detail');
+  const thumb  = document.getElementById('ticket-thumb');
+
+  rb.style.display = 'block';
+
+  // Find ticket by code or number
+  const t = tickets.find(x =>
+    x.code === val ||
+    String(x.id) === val ||
+    String(x.id).padStart(3,'0') === val
+  );
+
+  if (!t) {
+    rb.className  = 'result-box fail';
+    rs.textContent = '✕ Código no reconocido';
+    rd.innerHTML   = `El código <strong>${val}</strong> no existe en este sistema.`;
+    thumb.style.display = 'none';
+    toast('❌ Código inválido — no encontrado', 'err');
+    return;
+  }
+
+  // Show barcode preview
+  thumb.style.display = 'block';
+  document.getElementById('thumb-code').textContent = t.code;
+  try {
+    JsBarcode('#thumb-bc', t.code, {
+      format: 'CODE128', width: 1.8, height: 44,
+      displayValue: false, background: '#fff', lineColor: '#000', margin: 4
+    });
+  } catch(_) {}
+
+  if (t.used) {
+    // PERMANENTLY DENIED — no reactivation
+    rb.className  = 'result-box warn';
+    rs.textContent = '⛔ Acceso Denegado';
+    rd.innerHTML  = `
+      Ticket <strong>${t.code}</strong> ya fue consumido.<br>
+      Fecha de uso: <strong>${new Date(t.usedAt).toLocaleString('es-DO')}</strong><br>
+      <span style="color:rgba(255,23,68,0.7);font-size:10px;letter-spacing:1px;">Este ticket no puede volver a utilizarse.</span>
+    `;
+    toast('⛔ Ticket ya consumido — acceso denegado', 'err');
+    flashCard(t.id, true);
+  } else {
+    // VALID — consume permanently
+    t.used   = true;
+    t.usedAt = new Date().toISOString();
+    persist();
+    render();
+
+    rb.className  = 'result-box ok';
+    rs.textContent = '✔ Acceso Autorizado';
+    rd.innerHTML  = `
+      Ticket <strong>${t.code}</strong> validado correctamente.<br>
+      N° <strong>${String(t.id).padStart(3,'0')}</strong> · ${new Date(t.usedAt).toLocaleString('es-DO')}<br>
+      <span style="font-size:10px;color:var(--green-ok);letter-spacing:1px;">Ticket marcado como consumido.</span>
+    `;
+    toast(`✔ Acceso autorizado — Ticket #${String(t.id).padStart(3,'0')}`, 'ok');
+    scrollToCard(t.id);
+  }
+}
+
+function clearScan() {
+  document.getElementById('scan-input').value = '';
+  document.getElementById('result-box').style.display = 'none';
+  document.getElementById('ticket-thumb').style.display = 'none';
+  document.getElementById('scan-input').focus();
+}
+
+// ── MODAL ────────────────────────────────────────
+function openModal(id) {
+  const t = tickets.find(x => x.id === id);
+  if (!t) return;
+  modalId = id;
+
+  const box = document.getElementById('modal-ticket-box');
+  box.className = 'print-ticket' + (t.used ? ' used-ticket' : '');
+
+  document.getElementById('modal-code').textContent = t.code;
+  document.getElementById('modal-num').textContent  = `Ticket N° ${String(t.id).padStart(3,'0')}`;
+
+  try {
+    JsBarcode('#modal-bc', t.code, {
+      format: 'CODE128', width: 2, height: 58,
+      displayValue: false, background: '#fff', lineColor: '#000', margin: 6
+    });
+  } catch(_) {}
+
+  const statusColor = t.used ? '#ff1744' : '#2ecc71';
+  const statusText  = t.used ? 'CONSUMIDO' : 'DISPONIBLE';
+
+  document.getElementById('modal-info').innerHTML = `
+    <div class="info-row"><strong>${t.code}</strong>Código</div>
+    <div class="info-row"><strong>#${String(t.id).padStart(3,'0')}</strong>Número</div>
+    <div class="info-row"><strong style="color:${statusColor}">${statusText}</strong>Estado</div>
+    <div class="info-row"><strong>${t.used ? new Date(t.usedAt).toLocaleDateString('es-DO') : '—'}</strong>Fecha uso</div>
+  `;
+
+  const warn = document.getElementById('modal-warn');
+  warn.style.display = t.used ? 'block' : 'none';
+
+  document.getElementById('overlay').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('overlay').classList.remove('open');
+  modalId = null;
+}
+
+function overlayClick(e) {
+  if (e.target === document.getElementById('overlay')) closeModal();
+}
+
+// ── PRINT SINGLE ─────────────────────────────────
+function printOne() {
+  if (!modalId) return;
+  const t   = tickets.find(x => x.id === modalId);
+  const svg = document.getElementById('modal-bc');
+  const ss  = new XMLSerializer().serializeToString(svg);
+  const w   = window.open('', '_blank', 'width=420,height=320');
+  w.document.write(`<!DOCTYPE html><html><head>
+    <style>
+      body { font-family:Georgia,serif; text-align:center; padding:24px; background:#fff; }
+      h2 { font-size:13px; letter-spacing:6px; color:#4e0a1e; margin:0 0 2px; }
+      p  { font-size:7px; color:#888; letter-spacing:4px; margin:0 0 12px; }
+      svg { width:260px; }
+      .code { font-family:monospace; font-size:13px; letter-spacing:4px; color:#111; margin-top:6px; }
+      .num  { font-size:8px; color:#aaa; letter-spacing:2px; margin-top:3px; }
+      @media print { button { display:none; } }
+    </style>
+  </head><body>
+    <h2>AUREN SYSTEM</h2>
+    <p>TICKET DE ACCESO — SALA DE VIDEOJUEGOS</p>
+    ${ss}
+    <div class="code">${t.code}</div>
+    <div class="num">N° ${String(t.id).padStart(3,'0')}</div>
+    <br><button onclick="window.print();window.close()">Imprimir</button>
+  </body></html>`);
+  w.document.close();
+  setTimeout(() => w.print(), 600);
+}
+
+// ── EXPORT CSV ───────────────────────────────────
+function exportCSV() {
+  const rows = ['Numero,Codigo,Estado,Fecha_Uso'];
+  tickets.forEach(t => rows.push(
+    `${String(t.id).padStart(3,'0')},${t.code},${t.used?'CONSUMIDO':'DISPONIBLE'},${t.used?new Date(t.usedAt).toLocaleString('es-DO'):'-'}`
+  ));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type:'text/csv;charset=utf-8;' }));
+  a.download = `auren-reporte-${Date.now()}.csv`;
+  a.click();
+  toast('📄 Reporte CSV exportado', 'warn');
+}
+
+// ── RESET ────────────────────────────────────────
+function requestReset() {
+  const pin = prompt('Ingrese la clave de administrador para resetear el sistema:');
+  if (pin === null) return;
+  if (pin === '1234') {
+    if (confirm('¿Confirmar reset completo de todos los tickets?')) {
+      tickets.forEach(t => { t.used = false; t.usedAt = null; });
+      persist();
+      render();
+      clearScan();
+      toast('↺ Sistema reseteado correctamente', 'warn');
+    }
+  } else {
+    toast('❌ Clave incorrecta — acceso denegado', 'err');
+  }
+}
+
+// ── FILTER ───────────────────────────────────────
+function setFilter(f, btn) {
+  filter = f;
+  document.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  render();
+}
+
+// ── HELPERS ──────────────────────────────────────
+function scrollToCard(id) {
+  const el = document.getElementById(`tc-${id}`);
+  if (el) {
+    el.scrollIntoView({ behavior:'smooth', block:'center' });
+    el.classList.add('flash');
+    setTimeout(() => el.classList.remove('flash'), 2500);
+  }
+}
+
+function flashCard(id, err) {
+  const el = document.getElementById(`tc-${id}`);
+  if (el) {
+    el.scrollIntoView({ behavior:'smooth', block:'center' });
+  }
+}
+
+// ── TOAST ────────────────────────────────────────
+let _toastT;
+function toast(msg, type = 'ok') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `toast t-${type} show`;
+  clearTimeout(_toastT);
+  _toastT = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+// ── BOOT ─────────────────────────────────────────
+init();
+render();
+</script>
+</body>
+</html>
